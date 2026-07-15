@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-export default function CameraList({ cameras, selectedCam, onSelect }) {
+export default function CameraList({ cameras, selectedCam, onSelect, onRandomTrigger }) {
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -45,7 +45,12 @@ export default function CameraList({ cameras, selectedCam, onSelect }) {
             </li>
           );
         })}
-      </ul>
+        </ul>
+        {onRandomTrigger && (
+          <button className="trigger-btn" onClick={onRandomTrigger}>
+            ⚡ Trigger Random Drone Event
+          </button>
+        )}
     </div>
   );
 }

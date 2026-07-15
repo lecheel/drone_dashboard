@@ -75,7 +75,6 @@ export default function AlertDetailModal({ alert, cameras, onClose, onLocate }) 
             href={`https://www.google.com/maps?q=${alert.lat},${alert.lng}`}
             target="_blank"
             rel="noreferrer"
-          >
             Open in Google Maps ↗
 
           {onLocate && (

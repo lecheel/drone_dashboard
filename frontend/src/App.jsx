@@ -31,6 +31,18 @@ export default function App() {
     } catch (e) { console.error(e); }
   };
 
+  const handleRandomTrigger = () => {
+    if (cameras.length === 0) return;
+    const randomCam = cameras[Math.floor(Math.random() * cameras.length)];
+    setSelectedCam(randomCam.id);
+    // Fire and forget so the UI doesn't wait for the 3s capture cycle
+    fetch(`${API}/api/simulate/${randomCam.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ drone: true })
+    }).catch(e => console.error(e));
+  };
+
   // Poll cameras + stats
   useEffect(() => {
     const tick = async () => {
@@ -97,6 +109,7 @@ export default function App() {
             cameras={cameras}
             selectedCam={selectedCam}
             onSelect={setSelectedCam}
+            onRandomTrigger={handleRandomTrigger}
           />
           <AlertFeed alerts={alerts} onOpenDetails={setDetailAlert} onDelete={handleDeleteAlert} />
         </aside>

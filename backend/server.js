@@ -12,6 +12,13 @@ const CYCLE_MS = 30_000;       // each camera runs a capture loop every 30s
 const SECOND_SHOT_MS = 2_000;  // image2 captured 2s after image1
 const IMG_DIR = path.join(__dirname, 'camera_images');
 
+// ---- Test mode: slower cycle, only CAM-001 & CAM-003 ----
+const TEST_MODE = true;
+const TEST_CYCLE_MS = 60_000;                  // slower cycle for test data
+const TEST_CAMERA_IDS = ['CAM-001', 'CAM-003'];
+const ACTIVE_CYCLE_MS = TEST_MODE ? TEST_CYCLE_MS : CYCLE_MS;
+const ENABLE_AUTO_SIMULATION = false; // Set to false to rely only on manual triggers
+
 // ---- Camera locations across Singapore (real lat/lng) ----
 const CAMERAS = [
   { id: 'CAM-001', name: 'Marina Bay Sands', lat: 1.2834, lng: 103.8607 },
@@ -171,13 +178,20 @@ async function runCycle(cam, forceDrone = null) {
   }
 }
 
-// ---- Kick off camera loops (every 30s, staggered start) ----
-CAMERAS.forEach((cam, i) => {
-  setTimeout(() => {
-    runCycle(cam);
-    setInterval(() => runCycle(cam), CYCLE_MS);
-  }, i * 800); // stagger
-});
+// ---- Kick off camera loops (staggered start) ----
+if (ENABLE_AUTO_SIMULATION) {
+  const ACTIVE_CAMERAS = TEST_MODE
+    ? CAMERAS.filter(c => TEST_CAMERA_IDS.includes(c.id))
+    : CAMERAS;
+  ACTIVE_CAMERAS.forEach((cam, i) => {
+    setTimeout(() => {
+      runCycle(cam);
+      setInterval(() => runCycle(cam), ACTIVE_CYCLE_MS);
+    }, i * 800); // stagger
+  });
+} else {
+  console.log('⏸️  Auto-simulation disabled. Use POST /api/simulate/:camId to trigger events manually.');
+}
 
 // ---- REST API ----
 app.get('/api/cameras', (req, res) => res.json(state.cameras));
@@ -195,6 +209,30 @@ app.post('/api/simulate/:camId', (req, res) => {
 app.get('/api/alerts', (req, res) => {
   const since = Number(req.query.since || 0);
   res.json(state.alerts.filter(a => a.timestamp > since));
+});
+
+// Delete a specific alert
+app.delete('/api/alerts/:id', (req, res) => {
+  const { id } = req.params;
+  const initialLen = state.alerts.length;
+  state.alerts = state.alerts.filter(a => a.id !== id);
+  if (state.alerts.length < initialLen) {
+    res.json({ ok: true });
+  } else {
+    res.status(404).json({ error: 'Alert not found' });
+  }
+});
+
+// Reset / clear all drone detections and per-camera detection state.
+app.post('/api/reset', (req, res) => {
+  state.alerts = [];
+  state.cameras.forEach(c => {
+    c.lastDetection = null;
+    c.lastCycleStart = null;
+    c.lastCycleEnd = null;
+  });
+  console.log('🧹 Detections reset by user.');
+  res.json({ ok: true });
 });
 
 // Delete a specific alert

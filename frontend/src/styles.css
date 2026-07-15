@@ -117,6 +117,16 @@ body {
 .cam-list small { font-size: 11px; color: var(--muted); }
 .cam-list .cam-ts { font-size: 11px; color: var(--muted); font-family: monospace; }
 
+/* ---- Trigger button ---- */
+.trigger-btn {
+  width: 100%; margin-top: 12px;
+  background: var(--green); color: #06202f;
+  border: none; border-radius: 8px;
+  padding: 10px 12px; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: filter .15s;
+}
+.trigger-btn:hover { filter: brightness(1.1); }
+
 .dot {
   width: 10px; height: 10px; border-radius: 50%;
   background: #555; flex-shrink: 0;
