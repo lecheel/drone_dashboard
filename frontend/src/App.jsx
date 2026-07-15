@@ -3,15 +3,15 @@ import MapView from './components/MapView';
 import StatsBar from './components/StatsBar';
 import CameraList from './components/CameraList';
 import AlertFeed from './components/AlertFeed';
-
+import AlertDetailModal from './components/AlertDetailModal';
 const API = 'http://localhost:4000';
-
 export default function App() {
   const [cameras, setCameras] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [stats, setStats] = useState(null);
   const lastTsRef = useRef(0);
   const [selectedCam, setSelectedCam] = useState(null);
+  const [detailAlert, setDetailAlert] = useState(null);
 
   // Poll cameras + stats
   useEffect(() => {
@@ -66,18 +66,24 @@ export default function App() {
             alerts={alerts}
             selectedCam={selectedCam}
             onSelect={setSelectedCam}
+            onOpenDetails={setDetailAlert}
           />
         </section>
-
         <aside className="side">
           <CameraList
             cameras={cameras}
             selectedCam={selectedCam}
             onSelect={setSelectedCam}
           />
-          <AlertFeed alerts={alerts} />
+          <AlertFeed alerts={alerts} onOpenDetails={setDetailAlert} />
         </aside>
       </main>
+      <AlertDetailModal
+        alert={detailAlert}
+        cameras={cameras}
+        onClose={() => setDetailAlert(null)}
+        onLocate={setSelectedCam}
+      />
     </div>
   );
 }

@@ -41,7 +41,10 @@ function InvalidateOnMount() {
   }, [map]);
   return null;
 }
-export default function MapView({ cameras, alerts, selectedCam, onSelect }) {
+function latestAlertFor(alerts, camId) {
+  return alerts.find(a => a.cameraId === camId) || null;
+}
+export default function MapView({ cameras, alerts, selectedCam, onSelect, onOpenDetails }) {
   const recentAlertCams = useMemo(() => {
     const now = Date.now();
     const set = new Set();
@@ -78,10 +81,19 @@ export default function MapView({ cameras, alerts, selectedCam, onSelect }) {
               <em>Status:</em> {cam.active ? '🟢 Active' : '🔴 Offline'}<br/>
               <em>Last cycle:</em> {cam.lastCycleEnd ? new Date(cam.lastCycleEnd).toLocaleTimeString() : '—'}<br/>
               <em>Last detection:</em> {cam.lastDetection ? new Date(cam.lastDetection).toLocaleTimeString() : 'None'}
-              <div style={{ marginTop: 8 }}>
-                <img src={`http://localhost:4000/api/images/${cam.id}/image2.jpg`}
-                     alt="latest" style={{ width: 200, borderRadius: 4 }} />
-              </div>
+              {cam.lastDetection && onOpenDetails && (
+                <div style={{ marginTop: 8 }}>
+                  <button
+                    className="popup-btn"
+                    onClick={() => {
+                      const a = latestAlertFor(alerts, cam.id);
+                      if (a) onOpenDetails(a);
+                    }}
+                  >
+                    View Alert Details
+                  </button>
+                </div>
+              )}
             </div>
           </Popup>
         </Marker>

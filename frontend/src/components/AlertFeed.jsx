@@ -8,7 +8,7 @@ function timeAgo(ts) {
   return `${Math.floor(m/60)}h ago`;
 }
 
-export default function AlertFeed({ alerts }) {
+export default function AlertFeed({ alerts, onOpenDetails }) {
   const [open, setOpen] = useState(null);
 
   return (
@@ -29,9 +29,16 @@ export default function AlertFeed({ alerts }) {
               <div className="alert-sub mono">
                 {a.lat.toFixed(5)}, {a.lng.toFixed(5)}
               </div>
-              <button className="cmp-btn" onClick={() => setOpen(open === a.id ? null : a.id)}>
-                {open === a.id ? 'Hide reference' : 'Compare frames'}
-              </button>
+              <div className="alert-btn-row">
+                <button className="cmp-btn" onClick={() => setOpen(open === a.id ? null : a.id)}>
+                  {open === a.id ? 'Hide reference' : 'Compare frames'}
+                </button>
+                {onOpenDetails && (
+                  <button className="cmp-btn details-btn" onClick={() => onOpenDetails(a)}>
+                    Details →
+                  </button>
+                )}
+              </div>
             </div>
             {open === a.id && (
               <div className="compare">
