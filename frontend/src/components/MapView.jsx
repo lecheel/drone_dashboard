@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, CircleMarker, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
-const ONE_MAP_URL = 'https://maps-a.onemap.sg/v3/Default/{z}/{x}/{y}.png';
+const ONE_MAP_URL = 'https://www.onemap.gov.sg/maps/tiles/Default/{z}/{x}/{y}.png';
 const SG_CENTER = [1.3521, 103.8198];
 
 function makeCameraIcon(hasRecentAlert) {
@@ -31,6 +31,16 @@ function RecentAlertPulse({ alert }) {
   );
 }
 
+function InvalidateOnMount() {
+  const map = useMap();
+  useEffect(() => {
+    const t = setTimeout(() => map.invalidateSize(), 100);
+    const onResize = () => map.invalidateSize();
+    window.addEventListener('resize', onResize);
+    return () => { clearTimeout(t); window.removeEventListener('resize', onResize); };
+  }, [map]);
+  return null;
+}
 export default function MapView({ cameras, alerts, selectedCam, onSelect }) {
   const recentAlertCams = useMemo(() => {
     const now = Date.now();
@@ -77,6 +87,7 @@ export default function MapView({ cameras, alerts, selectedCam, onSelect }) {
         </Marker>
       ))}
 
+      <InvalidateOnMount />
       {selectedCam && <FlyTo cameras={cameras} camId={selectedCam} />}
     </MapContainer>
   );
@@ -86,7 +97,9 @@ function FlyTo({ cameras, camId }) {
   const map = useMap();
   useEffect(() => {
     const cam = cameras.find(c => c.id === camId);
-    if (cam) map.flyTo([cam.lat, cam.lng], 15, { duration: 0.8 });
+    // Pan to the camera without changing zoom level — selecting a marker
+    // should center it, not force a zoom-in.
+    if (cam) map.panTo([cam.lat, cam.lng], { animate: true, duration: 0.6 });
   }, [camId]);
   return null;
 }

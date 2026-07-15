@@ -55,9 +55,10 @@ body {
 .grid {
   flex: 1; display: grid;
   grid-template-columns: 1fr 420px;
+  grid-template-rows: 1fr;
   overflow: hidden;
 }
-.map-panel { position: relative; min-height: 0; }
+.map-panel { position: relative; min-height: 0; height: 100%; }
 .side {
   border-left: 1px solid var(--border);
   background: var(--panel);

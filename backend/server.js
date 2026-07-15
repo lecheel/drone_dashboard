@@ -6,7 +6,7 @@ const { createCanvas } = require('canvas');
 
 const app = express();
 app.use(cors());
-
+app.use(express.json());
 const PORT = 4000;
 const CYCLE_MS = 30_000;       // each camera runs a capture loop every 30s
 const SECOND_SHOT_MS = 2_000;  // image2 captured 2s after image1
@@ -129,13 +129,12 @@ function detectDroneFromBuffers(b1, b2, injectedDrone) {
 }
 
 // ---- Capture cycle for one camera ----
-async function runCycle(cam) {
+async function runCycle(cam, forceDrone = null) {
   const camState = state.cameras.find(c => c.id === cam.id);
   camState.lastCycleStart = Date.now();
-
   // Image 1 (clean reference) at T0
   const t1 = Date.now();
-  const injected = Math.random() > 0.55; // ~45% chance drone appears
+  const injected = forceDrone !== null ? forceDrone : Math.random() > 0.55; // ~45% chance drone appears
   const img1 = generateImage(cam, t1, false);
   fs.writeFileSync(path.join(IMG_DIR, cam.id, 'image1.jpg'), img1);
 
@@ -182,6 +181,16 @@ CAMERAS.forEach((cam, i) => {
 
 // ---- REST API ----
 app.get('/api/cameras', (req, res) => res.json(state.cameras));
+// Manual trigger for testing/demo scripts: forces a capture cycle with an
+// optional drone injection instead of waiting for the random 30s loop.
+app.post('/api/simulate/:camId', (req, res) => {
+  const cam = CAMERAS.find(c => c.id === req.params.camId);
+  if (!cam) return res.status(404).json({ error: 'unknown camera', camId: req.params.camId });
+  const drone = req.body?.drone !== false; // default true
+  runCycle(cam, drone)
+    .then(() => res.json({ ok: true, camId: cam.id, drone }))
+    .catch(err => res.status(500).json({ error: String(err) }));
+});
 
 app.get('/api/alerts', (req, res) => {
   const since = Number(req.query.since || 0);
