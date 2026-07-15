@@ -197,6 +197,30 @@ app.get('/api/alerts', (req, res) => {
   res.json(state.alerts.filter(a => a.timestamp > since));
 });
 
+// Delete a specific alert
+app.delete('/api/alerts/:id', (req, res) => {
+  const { id } = req.params;
+  const initialLen = state.alerts.length;
+  state.alerts = state.alerts.filter(a => a.id !== id);
+  if (state.alerts.length < initialLen) {
+    res.json({ ok: true });
+  } else {
+    res.status(404).json({ error: 'Alert not found' });
+  }
+});
+
+// Reset / clear all drone detections and per-camera detection state.
+app.post('/api/reset', (req, res) => {
+  state.alerts = [];
+  state.cameras.forEach(c => {
+    c.lastDetection = null;
+    c.lastCycleStart = null;
+    c.lastCycleEnd = null;
+  });
+  console.log('🧹 Detections reset by user.');
+  res.json({ ok: true });
+});
+
 app.get('/api/stats', (req, res) => {
   const now = Date.now();
   res.json({

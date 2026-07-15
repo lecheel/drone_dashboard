@@ -13,6 +13,24 @@ export default function App() {
   const [selectedCam, setSelectedCam] = useState(null);
   const [detailAlert, setDetailAlert] = useState(null);
 
+  const handleReset = async () => {
+    if (!window.confirm('Clear all drone detections?')) return;
+    try {
+      await fetch(`${API}/api/reset`, { method: 'POST' });
+      setAlerts([]);
+      setDetailAlert(null);
+      lastTsRef.current = 0;
+    } catch (e) { console.error(e); }
+  };
+
+  const handleDeleteAlert = async (id) => {
+    try {
+      await fetch(`${API}/api/alerts/${id}`, { method: 'DELETE' });
+      setAlerts(prev => prev.filter(a => a.id !== id));
+      if (detailAlert?.id === id) setDetailAlert(null);
+    } catch (e) { console.error(e); }
+  };
+
   // Poll cameras + stats
   useEffect(() => {
     const tick = async () => {
@@ -56,7 +74,12 @@ export default function App() {
             <p>Drone Detection & Surveillance · OneMap Singapore</p>
           </div>
         </div>
-        <StatsBar stats={stats} />
+        <div className="topbar-right">
+          <StatsBar stats={stats} />
+          <button className="reset-btn" onClick={handleReset} title="Clear all drone detections">
+            ⟲ Reset
+          </button>
+        </div>
       </header>
 
       <main className="grid">
@@ -75,7 +98,7 @@ export default function App() {
             selectedCam={selectedCam}
             onSelect={setSelectedCam}
           />
-          <AlertFeed alerts={alerts} onOpenDetails={setDetailAlert} />
+          <AlertFeed alerts={alerts} onOpenDetails={setDetailAlert} onDelete={handleDeleteAlert} />
         </aside>
       </main>
       <AlertDetailModal

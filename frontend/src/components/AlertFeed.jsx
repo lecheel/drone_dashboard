@@ -8,7 +8,7 @@ function timeAgo(ts) {
   return `${Math.floor(m/60)}h ago`;
 }
 
-export default function AlertFeed({ alerts, onOpenDetails }) {
+export default function AlertFeed({ alerts, onOpenDetails, onDelete }) {
   const [open, setOpen] = useState(null);
 
   return (
@@ -36,6 +36,11 @@ export default function AlertFeed({ alerts, onOpenDetails }) {
                 {onOpenDetails && (
                   <button className="cmp-btn details-btn" onClick={() => onOpenDetails(a)}>
                     Details →
+                  </button>
+                )}
+                {onDelete && (
+                  <button className="cmp-btn delete-btn" onClick={() => onDelete(a.id)}>
+                    🗑 Delete
                   </button>
                 )}
               </div>
