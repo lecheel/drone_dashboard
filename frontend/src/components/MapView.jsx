@@ -1,0 +1,92 @@
+import React, { useEffect, useMemo } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker, useMap } from 'react-leaflet';
+import L from 'leaflet';
+
+const ONE_MAP_URL = 'https://maps-a.onemap.sg/v3/Default/{z}/{x}/{y}.png';
+const SG_CENTER = [1.3521, 103.8198];
+
+function makeCameraIcon(hasRecentAlert) {
+  const color = hasRecentAlert ? '#ef4444' : '#22c55e';
+  return L.divIcon({
+    className: 'cam-marker',
+    html: `
+      <div style="
+        width:22px;height:22px;border-radius:50%;
+        background:${color};border:3px solid #fff;
+        box-shadow:0 0 0 2px ${color}55, 0 2px 6px rgba(0,0,0,.4);
+        display:flex;align-items:center;justify-content:center;
+        font-size:11px;color:#fff;">🎥</div>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+  });
+}
+
+function RecentAlertPulse({ alert }) {
+  return (
+    <CircleMarker
+      center={[alert.lat, alert.lng]}
+      radius={14}
+      pathOptions={{ color: '#ef4444', weight: 2, fillColor: '#ef4444', fillOpacity: 0.25 }}
+    />
+  );
+}
+
+export default function MapView({ cameras, alerts, selectedCam, onSelect }) {
+  const recentAlertCams = useMemo(() => {
+    const now = Date.now();
+    const set = new Set();
+    alerts.filter(a => now - a.timestamp < 60_000).forEach(a => set.add(a.cameraId));
+    return set;
+  }, [alerts]);
+
+  return (
+    <MapContainer
+      center={SG_CENTER}
+      zoom={12}
+      style={{ height: '100%', width: '100%', background: '#0b1424' }}
+      scrollWheelZoom
+    >
+      <TileLayer
+        url={ONE_MAP_URL}
+        attribution='&copy; <a href="https://www.onemap.gov.sg/">OneMap</a> & contributors'
+        maxZoom={19}
+      />
+
+      {alerts.slice(0, 6).map(a => <RecentAlertPulse key={a.id} alert={a} />)}
+
+      {cameras.map(cam => (
+        <Marker
+          key={cam.id}
+          position={[cam.lat, cam.lng]}
+          icon={makeCameraIcon(recentAlertCams.has(cam.id))}
+          eventHandlers={{ click: () => onSelect(cam.id) }}
+        >
+          <Popup>
+            <div className="popup">
+              <strong>{cam.id}</strong> · {cam.name}<br/>
+              <small>{cam.lat.toFixed(5)}, {cam.lng.toFixed(5)}</small><br/>
+              <em>Status:</em> {cam.active ? '🟢 Active' : '🔴 Offline'}<br/>
+              <em>Last cycle:</em> {cam.lastCycleEnd ? new Date(cam.lastCycleEnd).toLocaleTimeString() : '—'}<br/>
+              <em>Last detection:</em> {cam.lastDetection ? new Date(cam.lastDetection).toLocaleTimeString() : 'None'}
+              <div style={{ marginTop: 8 }}>
+                <img src={`http://localhost:4000/api/images/${cam.id}/image2.jpg`}
+                     alt="latest" style={{ width: 200, borderRadius: 4 }} />
+              </div>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+
+      {selectedCam && <FlyTo cameras={cameras} camId={selectedCam} />}
+    </MapContainer>
+  );
+}
+
+function FlyTo({ cameras, camId }) {
+  const map = useMap();
+  useEffect(() => {
+    const cam = cameras.find(c => c.id === camId);
+    if (cam) map.flyTo([cam.lat, cam.lng], 15, { duration: 0.8 });
+  }, [camId]);
+  return null;
+}

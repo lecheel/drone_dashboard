@@ -1,0 +1,83 @@
+import React, { useEffect, useState, useRef } from 'react';
+import MapView from './components/MapView';
+import StatsBar from './components/StatsBar';
+import CameraList from './components/CameraList';
+import AlertFeed from './components/AlertFeed';
+
+const API = 'http://localhost:4000';
+
+export default function App() {
+  const [cameras, setCameras] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [stats, setStats] = useState(null);
+  const lastTsRef = useRef(0);
+  const [selectedCam, setSelectedCam] = useState(null);
+
+  // Poll cameras + stats
+  useEffect(() => {
+    const tick = async () => {
+      try {
+        const [c, s] = await Promise.all([
+          fetch(`${API}/api/cameras`).then(r => r.json()),
+          fetch(`${API}/api/stats`).then(r => r.json()),
+        ]);
+        setCameras(c);
+        setStats(s);
+      } catch (e) { console.error(e); }
+    };
+    tick();
+    const id = setInterval(tick, 2000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Poll alerts (incremental)
+  useEffect(() => {
+    const tick = async () => {
+      try {
+        const a = await fetch(`${API}/api/alerts?since=${lastTsRef.current}`).then(r => r.json());
+        if (a.length) {
+          setAlerts(prev => [...a, ...prev].slice(0, 60));
+          lastTsRef.current = a[0].timestamp;
+        }
+      } catch (e) { console.error(e); }
+    };
+    tick();
+    const id = setInterval(tick, 2000);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="logo">🛰</span>
+          <div>
+            <h1>SkyWatch SG</h1>
+            <p>Drone Detection & Surveillance · OneMap Singapore</p>
+          </div>
+        </div>
+        <StatsBar stats={stats} />
+      </header>
+
+      <main className="grid">
+        <section className="map-panel">
+          <MapView
+            cameras={cameras}
+            alerts={alerts}
+            selectedCam={selectedCam}
+            onSelect={setSelectedCam}
+          />
+        </section>
+
+        <aside className="side">
+          <CameraList
+            cameras={cameras}
+            selectedCam={selectedCam}
+            onSelect={setSelectedCam}
+          />
+          <AlertFeed alerts={alerts} />
+        </aside>
+      </main>
+    </div>
+  );
+}
