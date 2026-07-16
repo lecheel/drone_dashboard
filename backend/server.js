@@ -6,7 +6,7 @@ const { createCanvas } = require('canvas');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' })); // Increased limit for base64 images from Python node
 const PORT = 4000;
 const CYCLE_MS = 30_000;       // each camera runs a capture loop every 30s
 const SECOND_SHOT_MS = 2_000;  // image2 captured 2s after image1
@@ -274,6 +274,79 @@ app.get('/api/images/:camId/:file', (req, res) => {
   const { camId, file } = req.params;
   if (!/^image[12]\.jpg$/.test(file)) return res.status(400).send('bad file');
   const fp = path.join(IMG_DIR, camId, file);
+  if (!fs.existsSync(fp)) return res.status(404).send('not found');
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(fp);
+});
+
+// ---- Receive detection from Python camera node ----
+const DETECTION_DIR = path.join(__dirname, 'camera_detections');
+if (!fs.existsSync(DETECTION_DIR)) fs.mkdirSync(DETECTION_DIR, { recursive: true });
+
+app.post('/api/detect/:camId', (req, res) => {
+  const { camId } = req.params;
+  const cam = CAMERAS.find(c => c.id === camId);
+  if (!cam) return res.status(404).json({ error: 'unknown camera', camId });
+
+  const data = req.body || {};
+  const ts = data.timestamp || Date.now();
+
+  // Save uploaded images if present
+  const camDir = path.join(DETECTION_DIR, camId);
+  if (!fs.existsSync(camDir)) fs.mkdirSync(camDir, { recursive: true });
+
+  if (data.image1_base64) {
+    fs.writeFileSync(path.join(camDir, `image1_${ts}.jpg`),
+      Buffer.from(data.image1_base64, 'base64'));
+  }
+  if (data.image2_base64) {
+    fs.writeFileSync(path.join(camDir, `image2_${ts}.jpg`),
+      Buffer.from(data.image2_base64, 'base64'));
+  }
+  if (data.detection_image_base64) {
+    fs.writeFileSync(path.join(camDir, `detection_${ts}.jpg`),
+      Buffer.from(data.detection_image_base64, 'base64'));
+  }
+
+  // If drone detected, create an alert (same structure as simulation alerts)
+  if (data.drone_detected) {
+    const camState = state.cameras.find(c => c.id === camId);
+    camState.lastDetection = ts;
+
+    const alert = {
+      id: `ALERT-${ts}-${camId}`,
+      cameraId: camId,
+      cameraName: cam.name,
+      lat: cam.lat,
+      lng: cam.lng,
+      timestamp: ts,
+      confidence: data.detections?.[0]?.confidence || 0.85,
+      numObjects: data.num_objects || 1,
+      ssim: data.similarity?.ssim || null,
+      thumbnail: `/api/detections/${camId}/detection_${ts}.jpg`,
+      reference:  `/api/detections/${camId}/image1_${ts}.jpg`,
+      source: 'python_camera_node',
+    };
+    state.alerts.unshift(alert);
+    if (state.alerts.length > state.maxAlerts) state.alerts.pop();
+
+    console.log(`🚨 [${camId}] Detection received from Python node: ` +
+      `${data.num_objects} object(s), SSIM=${data.similarity?.ssim}`);
+  }
+
+  res.json({
+    ok: true,
+    camId,
+    received: true,
+    drone_detected: !!data.drone_detected,
+    alert_created: !!data.drone_detected,
+  });
+});
+
+// Serve saved detection images from python node
+app.get('/api/detections/:camId/:file', (req, res) => {
+  const { camId, file } = req.params;
+  const fp = path.join(DETECTION_DIR, camId, file);
   if (!fs.existsSync(fp)) return res.status(404).send('not found');
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(fp);
