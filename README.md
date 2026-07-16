@@ -1,3 +1,4 @@
+```
 ┌──────────────────────────────────────────────────────┐
 │                  PYTHON CAMERA NODE                  │
 ├──────────────────────────────────────────────────────┤
@@ -48,7 +49,8 @@
 │  GET  /api/detections/:camId/:file → saved images    │
 │                                                      │
 └──────────────────────────────────────────────────────┘
-
+```
+```
 # Terminal 1: Start the backend server
 cd /opt/ai/gh/drone_dashboard/backend
 node server.js
@@ -66,3 +68,4 @@ python camera_node.py --real --camera-id CAM-001
 python camera_node.py --server http://192.168.1.100:4000 --interval 15
 
 python camera_node.py --file image1.png image2.png
+```
